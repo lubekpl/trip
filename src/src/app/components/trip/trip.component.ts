@@ -169,6 +169,7 @@ export class TripComponent implements AfterViewInit, OnDestroy {
   selectedItem = signal<ViewTripItem | null>(null);
   selectedPlaceActiveTabIndex = signal<number>(0);
   highlightedDayId = signal<number | null>(null);
+  displayedGpxItemId = signal<number | null>(null);
   isPlacesPanelVisible = signal<boolean>(false);
   isDaysPanelVisible = signal<boolean>(false);
   showOnlyUnplannedPlaces = signal<boolean>(false);
@@ -492,6 +493,7 @@ export class TripComponent implements AfterViewInit, OnDestroy {
   map?: L.Map;
   markerClusterGroup?: L.MarkerClusterGroup;
   tripMapAntLayer?: L.FeatureGroup;
+  gpxLayerGroup?: L.LayerGroup;
   markers = new Map<number, L.Marker>();
   selectedItemMarker?: L.Marker;
   highlightedMarkerElement?: HTMLElement;
@@ -519,6 +521,11 @@ export class TripComponent implements AfterViewInit, OnDestroy {
       untracked(() => {
         if (this.map && this.trip()) this.updateMapVisualization(vm);
       });
+    });
+
+    effect(() => {
+      // Clear any displayed GPX trace when the detail panels are closed
+      if (!this.hasSelection()) untracked(() => this.clearItemGPX());
     });
 
     effect(() => {
@@ -2368,6 +2375,38 @@ export class TripComponent implements AfterViewInit, OnDestroy {
     link.click();
     link.remove();
     URL.revokeObjectURL(downloadURL);
+  }
+
+  toggleItemGPX(item: TripItem) {
+    if (!this.map || !item?.gpx) return;
+
+    if (this.displayedGpxItemId() === item.id) {
+      this.clearItemGPX();
+      return;
+    }
+
+    if (!this.gpxLayerGroup) {
+      this.gpxLayerGroup = L.layerGroup().addTo(this.map);
+    }
+    this.gpxLayerGroup.clearLayers();
+
+    try {
+      const gpxPolyline = gpxToPolyline(item.gpx);
+      this.gpxLayerGroup.addLayer(gpxPolyline);
+      this.map.fitBounds(gpxPolyline.getBounds(), { padding: [20, 20] });
+      this.displayedGpxItemId.set(item.id);
+    } catch {
+      this.utilsService.toast(
+        'error',
+        this.translocoService.translate('common.status.error'),
+        this.translocoService.translate('messages.could_not_parse_gpx'),
+      );
+    }
+  }
+
+  clearItemGPX() {
+    this.gpxLayerGroup?.clearLayers();
+    if (this.displayedGpxItemId() !== null) this.displayedGpxItemId.set(null);
   }
 
   getDomain(url: string): string {

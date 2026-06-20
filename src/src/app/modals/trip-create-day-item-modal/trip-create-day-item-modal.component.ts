@@ -194,6 +194,22 @@ export class TripCreateDayItemModalComponent {
     this.itemForm.get('price')?.setValue(p.price || 0);
     if (!this.itemForm.get('text')?.value) this.itemForm.get('text')?.setValue(p.name);
     if (p.description && !this.itemForm.get('comment')?.value) this.itemForm.get('comment')?.setValue(p.description);
+
+    // Pull the place's GPX into the item if the place has one and the item doesn't already.
+    // Place GPX is lazy-loaded (the list only flags its presence), so fetch the full trace.
+    if (p.gpx && !this.itemForm.get('gpx')?.value) {
+      this.apiService
+        .getPlaceGPX(pid)
+        .pipe(take(1))
+        .subscribe({
+          next: (place) => {
+            if (place.gpx && !this.itemForm.get('gpx')?.value) {
+              this.itemForm.get('gpx')?.setValue(place.gpx);
+              this.itemForm.get('gpx')?.markAsDirty();
+            }
+          },
+        });
+    }
   }
 
   togglePriceMembersPopover(e: any) {
