@@ -384,6 +384,7 @@ def create_tripitem(
         day_id=day_id,
         price=item.price,
         status=item.status,
+        gpx=item.gpx,
         links=item.links
     )
 
